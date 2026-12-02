@@ -10,8 +10,10 @@ varying float opacity;
 varying float softness;
 
 void main() {
-  float fromLeft = clamp(letter.x + .5, 0., 1.);
-  float g = smoothstep(.16 * fromLeft, .82 + .17 * fromLeft, gather);
+  float edge = clamp(.5 - 1.7*letter.x + .48*letter.y,0.,1.);
+  float release = .07 + .37*edge + .055*(grain.y-.5);
+  if (grain.x > .985 && edge < .46) release = .008 + .025*grain.y;
+  float g = smoothstep(release,.81+.18*grain.y,gather);
   float row = .5 - position.y;
   float f = smoothstep(.13 * row, .85 + .13 * row, flatten);
   float phase = grain.y * 6.283185;
@@ -28,8 +30,8 @@ void main() {
   vec3 word = vec3(wordCenter + letter.xy * wordWidth, 0.);
   float lift = sin(3.14159*g);
   vec3 p = mix(word, ball, g);
-  p.y += radius * lift * (.13*normal.x + .15*sin(phase + 2.*letter.x));
-  p.x += radius * lift * (.09*normal.y + .045*cos(phase));
+  p.y += radius * lift * (.085 + .07*normal.x + .024*sin(phase));
+  p.x += radius * lift * (.095*normal.y + .022*cos(phase));
   float bend = sin(f*3.14159);
   p = mix(p, vec3(position.xy*photoSize, 0.), f);
   p.x += radius * bend * (.19*normal.z + .09*sin(3.2*normal.y));
@@ -38,12 +40,13 @@ void main() {
 
   float sidelight = .91 + .13*dot(normalize(normal), normalize(vec3(-.48,.65,.62)));
   vec3 rock = pigment * sidelight;
-  ink = mix(mix(vec3(.18 + .20*grain.y), rock, g), dye, f);
+  ink = mix(mix(vec3(.50,.48,.45) + .18*grain.y, rock, smoothstep(.09,.88,g)), dye, f);
   float body = spacing * (.60 + .85*grain.x) * (.88 + .19*nearSide);
   float letterDot = min(1.6, spacing) * (.67 + .35*grain.x);
   float diameter = mix(mix(letterDot, body, g), photoSize.x / max(1., radius*2.15/spacing)*1.27, f);
   gl_PointSize = max(.85, diameter*pixelRatio);
   opacity = mix(mix(.79, .53+.44*nearSide, g), .95, f);
+  opacity *= smoothstep(release-.01,release+.06,gather);
   opacity *= 1. - smoothstep(.76, .995, flatten);
   softness = mix(.53,.75,nearSide);
   gl_Position = projectionMatrix * modelViewMatrix * vec4(p,1.);

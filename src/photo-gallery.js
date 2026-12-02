@@ -11,7 +11,7 @@ const prints = [
   [31146128, 'Afterimage', '粉蓝色灯光中的全身人像'],
   [2662116, 'Still Water', '雪山与蓝绿色湖面的倒影']
 ];
-const middle = Math.floor(prints.length / 2);
+const openingIndex = prints.findIndex(([id]) => id === 167964);
 const asset = index => import.meta.env.BASE_URL + 'gallery/' + prints[index][0] + '.jpg';
 const clamp = (x, lo=0, hi=1) => Math.min(hi, Math.max(lo, x));
 const wrap = (n, period) => ((n % period) + period) % period;
@@ -90,7 +90,7 @@ function makeDetail(shell, onClose, signal) {
 }
 
 export function primeGalleryPhoto() {
-  const hero=new Image(); hero.decoding='async'; hero.fetchPriority='high'; hero.src=asset(middle);
+  const hero=new Image(); hero.decoding='async'; hero.fetchPriority='high'; hero.src=asset(openingIndex);
   return hero;
 }
 
@@ -105,15 +105,15 @@ export function createPhotoGallery(shell, hero) {
   heading.append(element('span','','Logic'),element('span','','Gallery List'));
   const hint=element('p','gallery-hint');
   hint.append(element('span','pointer-help','Scroll to surf, click to open'),element('span','touch-help','Swipe to surf, tap to open'));
-  stage.style.setProperty('--first-print','url("'+asset(middle)+'")');
+  stage.style.setProperty('--first-print','url("'+asset(openingIndex)+'")');
   stage.append(track,heading,hint);
   shell.append(stage);
 
   const N=prints.length;
-  const sources=prints.map((p,i)=>{if(i===middle)return hero; const im=new Image(); im.decoding='async'; im.src=asset(i); return im;});
-  const cursor=springValue(middle,{stiffness:116,damping:23,mass:.85,restDelta:.0008,restSpeed:.002});
+  const sources=prints.map((p,i)=>{if(i===openingIndex)return hero; const im=new Image(); im.decoding='async'; im.src=asset(i); return im;});
+  const cursor=springValue(openingIndex,{stiffness:116,damping:23,mass:.85,restDelta:.0008,restSpeed:.002});
   const ripple=springValue(0,{stiffness:79,damping:17,mass:.91,restDelta:.0009});
-  let target=middle, spread=0, heroInk=0, active=false, detailOpen=false;
+  let target=openingIndex, spread=0, heroInk=0, active=false, detailOpen=false;
   let width=0,height=0,planeWidth=0, entrance, entryFocus, drag=null, blockClick=false;
   let renderFrame=0;
   const planes=Array.from({length:2*N},(_,slot)=>{
@@ -122,7 +122,7 @@ export function createPhotoGallery(shell, hero) {
     button.type='button'; button.tabIndex=-1;
     button.setAttribute('aria-label','查看 '+prints[index][1]+'，'+prints[index][2]);
     const mount=element('span','print-mount');
-    const img=slot===middle?hero:sources[index].cloneNode();
+    const img=slot===openingIndex?hero:sources[index].cloneNode();
     img.alt=''; img.draggable=false; img.className='print-image';
     const bloom=element('span','print-bloom');
     const copy=element('span','print-copy');
@@ -181,10 +181,10 @@ export function createPhotoGallery(shell, hero) {
       const d=wrap(slot-position+3.6,2*N)-3.6;
       const distance=Math.abs(d);
       // Start every secondary print flat behind the original before it peels away.
-      const lead=slot===middle?0:.11+Math.min(distance,6)*.087+(d>0?.037:0);
+      const lead=slot===openingIndex?0:.11+Math.min(distance,6)*.087+(d>0?.037:0);
       const local=clamp((spread-lead)/(.98-lead));
       const fan=1-Math.pow(1-local,3);
-      const secondary=slot!==middle;
+      const secondary=slot!==openingIndex;
       const entranceVisibility=secondary?clamp(local*7.6):heroInk;
       const edgeOpacity=clamp((d+3.58)/.4)*clamp((10.38-d)/.7);
       const ripplePhase=Math.sin(d*1.12+.42);
@@ -271,7 +271,7 @@ export function createPhotoGallery(shell, hero) {
   }
   return {
     paperSize:()=>({width:planeWidth,height:planeWidth*840/640}),
-    expose(value){heroInk=value; planes[middle].button.style.opacity=String(value); planes[middle].button.style.visibility=value>0?'visible':'hidden';},
+    expose(value){heroInk=value; planes[openingIndex].button.style.opacity=String(value); planes[openingIndex].button.style.visibility=value>0?'visible':'hidden';},
     open(){
       heroInk=1;
       stage.classList.add('unfolding');
@@ -287,8 +287,8 @@ export function createPhotoGallery(shell, hero) {
       if (drag && stage.hasPointerCapture(drag.id)) stage.releasePointerCapture(drag.id);
       drag=null;
       function finish() {
-        spread=0; target=middle; heroInk=1;
-        cursor.jump(middle); ripple.jump(0);
+        spread=0; target=openingIndex; heroInk=1;
+        cursor.jump(openingIndex); ripple.jump(0);
         render();
         onComplete();
       }

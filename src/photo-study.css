@@ -7,13 +7,21 @@
   height: 100%;
   padding: 0;
   overflow: hidden;
-  background: #fff;
+  --plaster: linear-gradient(135deg, #faf9f7 0%, #f6f5f2 48%, #eeede9 100%);
+  background: var(--plaster);
   animation: none;
   outline: 0;
   isolation: isolate;
 }
-body:has(.behind-cover) main { position: relative; z-index: 1; }
-.intro-preview.photo-study.behind-cover { z-index: 0; }
+.intro-preview.photo-study.forming { background: transparent; }
+.photo-study.forming::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--plaster);
+  opacity: var(--plaster-opacity, 0);
+  pointer-events: none;
+}
 .photo-night, .morph-canvas, .photo-strip, .photo-track {
   position: absolute;
   inset: 0;

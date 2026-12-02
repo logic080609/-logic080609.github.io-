@@ -34,12 +34,12 @@ export function createReliefTitle(renderer, button, gardenUniforms) {
     plaster: { value: new THREE.TextureLoader().load('/plaster.jpg') },
     resolution: { value: new THREE.Vector2() }, center: { value: new THREE.Vector2(.5, .5) },
     textSize: { value: new THREE.Vector2() },
-    elapsed: { value: 0 }, progress: { value: 0 }, reduce: { value: false }
+    erosion: { value: 0 }, elapsed: { value: 0 }, progress: { value: 0 }, reduce: { value: false }
   }
   const surface = `
     uniform sampler2D fine,soft,root;
     uniform vec2 resolution,center,textSize;
-    uniform float elapsed,progress;
+    uniform float elapsed,progress,erosion;
     uniform bool reduce;
     float revealAt(vec2 uv) {
       if(progress<=0.)return 0.;
@@ -51,7 +51,10 @@ export function createReliefTitle(renderer, button, gardenUniforms) {
     vec3 reliefAt(vec2 uv) {
       vec2 q=(uv-center)/textSize+.5;
       if(q.x<0.||q.x>1.||q.y<0.||q.y>1.)return vec3(0.);
-      return vec3(texture2D(fine,q).r,texture2D(soft,q).r,texture2D(root,q).r)*revealAt(uv);
+      float edge = clamp(.5 - 1.7*(q.x-.5) + .48*(q.y-.5),0.,1.);
+      float release = .07 + .37*edge;
+      float surviving = 1.-smoothstep(release-.035,release+.095,erosion);
+      return vec3(texture2D(fine,q).r,texture2D(soft,q).r,texture2D(root,q).r)*revealAt(uv)*surviving;
     }
     float heightAt(vec2 uv) {
       vec3 h=reliefAt(uv);
@@ -114,6 +117,7 @@ export function createReliefTitle(renderer, button, gardenUniforms) {
   let gardenPosition = 0
   let lastFrame = performance.now()
   return {
+    setErosion(value) { uniforms.erosion.value = value },
     setExpanded(expanded) {
       target = expanded ? 1 : 0
       started = performance.now()

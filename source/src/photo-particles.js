@@ -150,18 +150,25 @@ function canvasRenderer(canvas, {attributes:a, count}) {
     draw(g,f,time,yaw,tilt) {
       ctx.clearRect(0,0,w,h);
       const c=Math.cos(yaw),s=Math.sin(yaw),ct=Math.cos(tilt),st=Math.sin(tilt);
-      g=smooth(g); f=smooth(f);
+      const gather=g; f=smooth(f);
       const opacity=1-smooth((f-.68)/.32);
       for(let i=0,k=0;i<count;i+=stride,k++) {
         const j=i*3, x=a.shellPoint[j], y=a.shellPoint[j+1], z=a.shellPoint[j+2];
+        const edge=clamp(.5-1.7*a.letter[j]+.48*a.letter[j+1]);
+        const seed=a.grain[i*2+1];
+        const dust=a.grain[i*2]>.985 && edge<.46;
+        const release=dust ? .008+.025*seed : .07+.37*edge+.055*(seed-.5);
+        const visible=smooth((gather-release+.01)/.07);
+        if (!visible) continue;
+        g=smooth((gather-release)/(.81+.18*seed-release));
         const zRot=-s*x+c*z;
         const bx=(c*x+s*z)*r, by=(ct*y-st*zRot)*r;
         const wx=wordBox.left+wordBox.width/2-w/2+a.letter[j]*wordBox.width;
         const wy=h/2-wordBox.top-wordBox.height/2+a.letter[j+1]*wordBox.width;
         const px=mix(mix(wx,bx,g),a.position[j]*paperBox.width,f);
-        const py=mix(mix(wy,by,g),a.position[j+1]*paperBox.height,f);
+        const py=mix(mix(wy,by,g)+r*Math.sin(Math.PI*g)*(.085+.07*x),a.position[j+1]*paperBox.height,f);
         ctx.fillStyle=g<.38?'#53483d':colors[k];
-        ctx.globalAlpha=(.65+.25*zRot)*opacity;
+        ctx.globalAlpha=(.65+.25*zRot)*opacity*visible;
         const size=mix(1,diameter,g)*(.59+.73*a.grain[i*2]);
         ctx.fillRect(w/2+px-size/2,h/2-py-size/2,size,size);
       }
@@ -171,8 +178,13 @@ function canvasRenderer(canvas, {attributes:a, count}) {
   };
 }
 
+const prepared = new WeakMap();
+export function prepareGrains(image) {
+  if (!prepared.has(image)) prepared.set(image,sampleGrains(image));
+  return prepared.get(image);
+}
 export function createPhotoParticles(canvas, image, word, measurePhoto) {
-  const data=sampleGrains(image);
+  const data=prepareGrains(image);
   let painter;
   try {
     painter=makePointRenderer(canvas,data);

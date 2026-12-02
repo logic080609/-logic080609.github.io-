@@ -289,6 +289,7 @@ document.addEventListener('DOMContentLoaded', () => {
     document.querySelector('.scroller').classList.add('loaded')
   }
   initPhotoStudy({
+    erode: amount => scene?.reliefTitle.setErosion(amount),
     setRelief: expanded => scene?.reliefTitle.setExpanded(expanded),
     resizeCover: () => scene?.resize()
   })

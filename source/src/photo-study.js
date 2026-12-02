@@ -1,17 +1,17 @@
-import { createPhotoParticles } from './photo-particles.js';
+import { createPhotoParticles, prepareGrains } from './photo-particles.js';
 import { createPhotoGallery, primeGalleryPhoto } from './photo-gallery.js';
 import './photo-study.css';
 
 const clamp = n => Math.max(0, Math.min(1, n));
 const smooth = n => { const t = clamp(n); return t*t*(3-2*t); };
 
-function startStudy(cover, shell, hero, word, restoreCover) {
+function startStudy(cover, shell, hero, word, restoreCover, erode) {
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   const listeners = new AbortController();
   const { signal } = listeners;
   cover.inert = true;
   shell.hidden = false;
-  shell.classList.add('photo-study', 'behind-cover');
+  shell.classList.add('photo-study', 'forming');
 
   const night = document.createElement('div');
   night.className = 'photo-night';
@@ -29,7 +29,7 @@ function startStudy(cover, shell, hero, word, restoreCover) {
   shell.append(canvas, hit);
 
   let phase = 'forming';
-  let particles, wipe, frame = 0, start = 0, last = 0;
+  let particles, frame = 0, start = 0, last = 0;
   let photo = 0, orbit = 0, tilt = 0, targetTilt = 0, targetYaw = 0, pointerYaw = 0;
 
   function enableGlobe() {
@@ -46,7 +46,7 @@ function startStudy(cover, shell, hero, word, restoreCover) {
     const dt = Math.min(.07,delta/1000);
     const reduced = motion.matches;
     const age = Math.max(0,now-start);
-    const g = phase === 'forming' && !reduced ? clamp((age-660)/1560) : 1;
+    const g = phase === 'forming' && !reduced ? clamp(age/1520) : 1;
     if (phase === 'opening') photo = reduced ? 1 : clamp(photo + delta/1470);
     if (phase === 'returning') photo = reduced ? 0 : clamp(photo - delta/760);
     if (!reduced) {
@@ -54,6 +54,14 @@ function startStudy(cover, shell, hero, word, restoreCover) {
       orbit += dt*.125*smooth(g)*(1-photo);
       pointerYaw += (targetYaw*.27-pointerYaw)*follow;
       tilt += (targetTilt-tilt)*follow;
+    }
+    if (phase === 'forming') {
+      erode(g);
+      shell.style.setProperty('--plaster-opacity',String(smooth((g-.09)/.69)));
+      if (g >= .8 && !cover.hidden) {
+        cover.hidden=true;
+        shell.classList.remove('forming');
+      }
     }
     particles.draw(g,photo,reduced?0:age/1000,reduced?0:orbit+pointerYaw,reduced?0:tilt);
     if (phase === 'opening' || phase === 'returning') {
@@ -102,14 +110,6 @@ function startStudy(cover, shell, hero, word, restoreCover) {
     if (signal.aborted) return;
     particles = createPhotoParticles(canvas,hero,word,gallery.paperSize);
     particles.draw(0,0,0,0,0);
-    wipe = cover.animate([
-      {clipPath:'circle(74vmax at 50% 50%)'},{clipPath:'circle(0px at 50% 50%)'}
-    ],{duration:motion.matches?0:970,easing:'cubic-bezier(.46,.045,.50,1)',fill:'forwards'});
-    wipe.onfinish = () => {
-      cover.hidden = true;
-      wipe.cancel();
-      shell.classList.remove('behind-cover');
-    };
     start = performance.now();
     refresh();
   });
@@ -129,17 +129,18 @@ function startStudy(cover, shell, hero, word, restoreCover) {
     dispose() {
       listeners.abort();
       cancelAnimationFrame(frame);
-      if (wipe) { wipe.onfinish=null; wipe.cancel(); }
+      erode(0);
+      shell.style.removeProperty('--plaster-opacity');
       gallery.destroy();
       particles?.dispose();
       shell.replaceChildren();
-      shell.classList.remove('photo-study','behind-cover','showing-prints');
+      shell.classList.remove('photo-study','forming','showing-prints');
       shell.hidden = true;
     }
   };
 }
 
-export function initPhotoStudy({setRelief, resizeCover}) {
+export function initPhotoStudy({setRelief, resizeCover, erode}) {
   const trigger = document.querySelector('.logic-button');
   const shell = document.querySelector('.intro-preview');
   const cover = document.querySelector('main');
@@ -160,9 +161,16 @@ export function initPhotoStudy({setRelief, resizeCover}) {
   }
   trigger.addEventListener('click', () => {
     if (study) return;
-    hero ||= primeGalleryPhoto();
+    if (!hero) {
+      hero = primeGalleryPhoto();
+      hero.decode().then(() => {
+        const warm = () => prepareGrains(hero);
+        if (window.requestIdleCallback) window.requestIdleCallback(warm);
+        else setTimeout(warm, 0);
+      }).catch(()=>{});
+    }
     if (expanded()) {
-      study = startStudy(cover,shell,hero,trigger.getBoundingClientRect(),restoreCover);
+      study = startStudy(cover,shell,hero,trigger.getBoundingClientRect(),restoreCover,erode);
     } else {
       expand(true);
     }
